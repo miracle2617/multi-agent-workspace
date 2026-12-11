@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PARALLEL STUDIO — 멀티 에이전트 병렬 워크스페이스</title>
+<meta name="description" content="여러 에이전트 카드를 한 화면에 놓고 동시에 실행하세요. 리서치·문서·데이터·아이디어 작업을 병렬로 돌리고 결과를 하나의 리포트로 통합합니다.">
+<meta name="theme-color" content="#08090a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0c0e'/%3E%3Crect x='7' y='14' width='3.4' height='11' rx='1.7' fill='%237c6cff'/%3E%3Crect x='13' y='9' width='3.4' height='16' rx='1.7' fill='%23f2f3f5'/%3E%3Crect x='19' y='12' width='3.4' height='13' rx='1.7' fill='%234f8cff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script>
+  try {
+    var saved = JSON.parse(localStorage.getItem('parallelstudio.v1') || 'null');
+    if (saved && (saved.theme === 'light' || saved.theme === 'dark')) {
+      document.documentElement.setAttribute('data-theme', saved.theme);
+    }
+  } catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#board">본문으로 건너뛰기</a>
+
+<div class="app">
+  <!-- ───────────────────────── 사이드바 ───────────────────────── -->
+  <aside class="sidebar" id="sidebar" aria-label="워크스페이스 사이드바">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <span style="--h:34%"></span><span style="--h:74%"></span><span style="--h:52%"></span>
+      </div>
+      <div class="brand-text">
+        <div class="brand-name">PARALLEL<span class="brand-dot">.</span>STUDIO</div>
+        <div class="brand-sub">멀티 에이전트 워크스페이스</div>
+      </div>
+      <button class="icon-btn sidebar-close" id="sidebarClose" aria-label="사이드바 닫기">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <div class="ws-card">
+      <div class="ws-avatar" aria-hidden="true">P</div>
+      <div class="ws-info">
+        <div class="ws-name">내 워크스페이스</div>
+        <div class="ws-meta">개인 보드 · 브라우저 저장</div>
+      </div>
+      <span class="ws-tag">FREE</span>
+    </div>
+
+    <nav class="nav" aria-label="주요 메뉴">
+      <button class="nav-item is-active" data-nav="board">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        <span>병렬 보드</span>
+        <span class="nav-count" id="navBoardCount">4</span>
+      </button>
+      <button class="nav-item" data-open-report>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h7.5L16 7v9.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7 10h6M7 13h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <span>통합 리포트</span>
+        <span class="nav-count nav-count--muted" id="navReportCount">0</span>
+      </button>
+    </nav>
+
+    <div class="side-section">
+      <div class="side-label">업무 프리셋 <span class="side-label-num">3</span></div>
+      <div class="preset-list" id="presetList"></div>
+    </div>
+
+    <div class="side-foot">
+      <div class="mode-card" id="modeCard">
+        <span class="mode-pulse" aria-hidden="true"></span>
+        <div class="mode-card-text">
+          <div class="mode-title" id="modeCardTitle">시뮬레이션 모드</div>
+          <div class="mode-desc" id="modeCardDesc">API 키 없이 바로 실행</div>
+        </div>
+        <button class="link-btn" data-open-settings>설정</button>
+      </div>
+      <div class="side-stats" id="sideStats">
+        <div><span class="ss-num" id="ssDone">0</span><span class="ss-label">완료</span></div>
+        <div><span class="ss-num" id="ssRunning">0</span><span class="ss-label">실행 중</span></div>
+        <div><span class="ss-num" id="ssChars">0</span><span class="ss-label">생성 글자</span></div>
+      </div>
+      <div class="side-note">모든 데이터는 이 브라우저에만 저장됩니다.</div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <!-- ───────────────────────── 메인 ───────────────────────── -->
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false" aria-controls="sidebar">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <nav class="crumbs" aria-label="위치">
+        <span class="crumb">워크스페이스</span>
+        <span class="crumb-sep" aria-hidden="true">/</span>
+        <span class="crumb crumb--current">병렬 보드</span>
+      </nav>
+      <div class="topbar-spacer"></div>
+      <div class="topbar-actions">
+        <span class="mode-chip" id="modeChip"><span class="mode-chip-dot"></span>시뮬레이션</span>
+        <button class="icon-btn" id="themeBtn" aria-label="테마 전환" title="테마 전환 (라이트 / 다크)">
+          <svg class="ico-moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 12.2A6.6 6.6 0 0 1 7.8 4a6.7 6.7 0 1 0 8.2 8.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <svg class="ico-sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.4 4.4l1.4 1.4M14.2 14.2l1.4 1.4M15.6 4.4l-1.4 1.4M5.8 14.2l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+        <button class="btn btn-ghost topbar-settings" data-open-settings>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.8v1.6M10 15.6v1.6M17.2 10h-1.6M4.4 10H2.8M15.1 4.9l-1.1 1.1M6 14l-1.1 1.1M15.1 15.1 14 14M6 6 4.9 4.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          API 설정
+        </button>
+        <button class="btn btn-primary" id="runAllBtn" data-testid="run-all">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.8 15 10l-9 6.2V3.8Z" fill="currentColor"/></svg>
+          <span>전체 병렬 실행</span>
+          <kbd class="kbd">⌘⏎</kbd>
+        </button>
+      </div>
+    </header>
+
+    <div class="content">
+      <section class="page-head">
+        <div class="page-head-text">
+          <h1>병렬 보드 <span class="count-pill" id="agentCount">4</span></h1>
+          <p class="page-sub">여러 에이전트를 동시에 실행하고, 결과를 하나의 리포트로 통합하세요.</p>
+        </div>
+        <div class="head-stats" id="headStats" aria-live="polite"></div>
+      </section>
+
+      <div class="aggregate" id="aggregate" hidden>
+        <div class="agg-left">
+          <span class="agg-title">전체 진행률</span>
+          <span class="agg-meta" id="aggMeta">0 / 0 완료</span>
+        </div>
+        <div class="agg-meter" role="progressbar" aria-label="전체 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="aggMeter"><i id="aggFill"></i></div>
+        <span class="agg-pct" id="aggPct">0%</span>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <button class="btn btn-soft" id="addBtn" data-testid="add-agent">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            에이전트 추가
+          </button>
+          <div class="menu-wrap">
+            <button class="btn btn-ghost" id="presetBtn" aria-haspopup="menu" aria-expanded="false" data-testid="preset-menu">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              프리셋
+              <svg class="caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 8l3-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="dropdown" id="presetDropdown" role="menu" hidden></div>
+          </div>
+          <button class="btn btn-ghost" id="clearBtn" title="완료된 결과를 모두 지웁니다">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            결과 비우기
+          </button>
+        </div>
+        <div class="toolbar-right">
+          <div class="mobile-tabs" id="mobileTabs" role="tablist" aria-label="보기 전환">
+            <button role="tab" aria-selected="true" class="is-active" data-mobile-view="board">보드</button>
+            <button role="tab" aria-selected="false" data-mobile-view="results">결과</button>
+          </div>
+          <button class="btn btn-ghost report-link" data-open-report data-testid="open-report">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h7.5L16 7v9.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7 10h6M7 13h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            통합 리포트 보기
+          </button>
+        </div>
+      </div>
+
+      <section class="board" id="board" aria-label="에이전트 보드"></section>
+
+      <div class="empty-board" id="emptyBoard" hidden>
+        <div class="empty-glyph" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <h2>보드가 비어 있습니다</h2>
+        <p>에이전트 카드를 추가하거나, 왼쪽의 업무 프리셋으로 시작해 보세요.</p>
+        <div class="empty-actions">
+          <button class="btn btn-primary" data-empty-add>에이전트 추가</button>
+          <button class="btn btn-ghost" data-empty-preset>프리셋 불러오기</button>
+        </div>
+      </div>
+
+      <footer class="foot-note">
+        <span>PARALLEL STUDIO</span>
+        <span class="dot-sep" aria-hidden="true">·</span>
+        <span>시뮬레이션 결과는 데모용 예시이며 실제 사실과 다를 수 있습니다.</span>
+      </footer>
+    </div>
+
+    <div class="mobile-bar" id="mobileBar">
+      <button class="icon-btn" id="mobileAdd" aria-label="에이전트 추가">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <button class="btn btn-primary" id="mobileRun" data-testid="mobile-run">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.8 15 10l-9 6.2V3.8Z" fill="currentColor"/></svg>
+        전체 병렬 실행
+      </button>
+      <button class="btn btn-ghost" id="mobileReport" data-testid="mobile-report">리포트</button>
+    </div>
+  </main>
+</div>
+
+<div class="modal-root" id="modalRoot" hidden></div>
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
