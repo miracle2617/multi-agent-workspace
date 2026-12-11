@@ -686,6 +686,7 @@ function makeAgent(data) {
     prompt: '',
     format: 'md',
     status: 'idle',
+    resultMode: 'sim',
     stage: 0,
     progress: 0,
     elapsed: 0,
@@ -713,6 +714,7 @@ function save() {
         agents: state.agents.map((a) => ({
           id: a.id, name: a.name, type: a.type, role: a.role, prompt: a.prompt, format: a.format,
           status: a.status === 'running' ? 'stopped' : a.status,
+          resultMode: a.resultMode || 'sim',
           stage: a.stage, progress: a.progress, elapsed: a.elapsed,
           result: a.result, error: a.error, runs: a.runs
         }))
@@ -747,6 +749,7 @@ function load() {
       prompt: a.prompt || '',
       format: FORMATS[a.format] ? a.format : 'md',
       status: STATUS_TEXT[a.status] ? a.status : 'idle',
+      resultMode: a.resultMode === 'live' ? 'live' : 'sim',
       stage: Number(a.stage) || 0,
       progress: Number(a.progress) || 0,
       elapsed: Number(a.elapsed) || 0,
@@ -896,7 +899,7 @@ function cardHTML(a) {
     <div class="card-result" ${(!a.result && !a.error) ? 'hidden' : ''}>
       <div class="result-head">
         <span class="result-label">결과</span>
-        ${state.mode === 'sim' ? '<span class="sim-badge">SIMULATED</span>' : ''}
+        <span class="sim-badge" ${(a.resultMode || 'sim') === 'sim' ? '' : 'hidden'}>SIMULATED</span>
         <span class="result-meta">${a.error ? '오류' : (a.result ? fmtNum(a.result.length) + '자' : '')} ${a.status === 'done' ? '· ' + fmtSec(a.elapsed) : ''}</span>
         <span class="result-actions">
           <button class="mini-btn" data-act="copy" title="복사" aria-label="결과 복사">${ICON.copy}</button>
@@ -925,6 +928,7 @@ function renderBoard() {
       resultBody: root.querySelector('.result-body'),
       resultMeta: root.querySelector('.result-meta'),
       promptCount: root.querySelector('.prompt-count'),
+      simBadge: root.querySelector('.sim-badge'),
       subRole: root.querySelector('.sub-role')
     };
     cardEls.set(a.id, refs);
@@ -970,6 +974,8 @@ function paintCard(a, opts = {}) {
     refs.runBtn.dataset.label = runHtml;
     refs.runBtn.classList.toggle('is-stop', a.status === 'running');
   }
+
+  if (refs.simBadge) refs.simBadge.hidden = (a.resultMode || 'sim') !== 'sim';
 
   const running = a.status === 'running';
   refs.stages.forEach((el, idx) => {
@@ -1036,6 +1042,7 @@ function startRun(agent) {
   agent.startedAt = Date.now();
   agent.finishedAt = 0;
   agent.runs = (agent.runs || 0) + 1;
+  agent.resultMode = state.mode;
   paintCard(agent, { full: true });
   renderStats();
   save();
@@ -1284,13 +1291,21 @@ function shiftHeadings(md, by = 1) {
   }).join('\n');
 }
 
+function resultModeLabel() {
+  const modes = [...new Set(state.agents.filter((a) => a.result).map((a) => a.resultMode || 'sim'))];
+  if (modes.length > 1) return '혼합 (시뮬레이션 + Live API)';
+  if (!modes.length) return state.mode === 'live' ? 'Live API' : '시뮬레이션';
+  if (modes[0] === 'live') return 'Live API' + (state.api.model ? ' (' + state.api.model + ')' : '');
+  return '시뮬레이션 (데모 데이터)';
+}
+
 function reportMarkdown(agents) {
   const done = agents.filter((a) => a.result && !a.error);
   const lines = [];
   lines.push('# 병렬 실행 리포트');
   lines.push('');
   lines.push(`- 생성 시각: ${nowStamp()}`);
-  lines.push(`- 모드: ${state.mode === 'live' ? 'Live API (' + (state.api.model || '모델 미설정') + ')' : '시뮬레이션 (데모 데이터)'}`);
+  lines.push(`- 모드: ${resultModeLabel()}`);
   lines.push(`- 에이전트: ${agents.length}개 · 완료 ${done.length}`);
   lines.push(`- 총 생성 글자: ${fmtNum(done.reduce((n, a) => n + a.result.length, 0))}자`);
   lines.push('');
@@ -1354,7 +1369,7 @@ function openReport(tabId = 'all') {
     </div>
     <div class="dialog-body report-body" id="reportBody"></div>
     <div class="dialog-foot">
-      <span class="foot-info">${esc(nowStamp())} · ${state.mode === 'live' ? 'Live API' : '시뮬레이션'}</span>
+      <span class="foot-info">${esc(nowStamp())} · ${esc(resultModeLabel())}</span>
       <span class="spacer"></span>
       <button class="btn btn-ghost" data-report-copy>${ICON.copy} 마크다운 복사</button>
       <button class="btn btn-ghost" data-report-download>${ICON.download} .md 다운로드</button>
@@ -1423,7 +1438,7 @@ function paintReportTab() {
     body.innerHTML = `
       <div class="report-meta-row">
         <span class="meta-pill">${esc(nowStamp())}</span>
-        <span class="meta-pill">${state.mode === 'live' ? 'Live API' : '시뮬레이션'}</span>
+        <span class="meta-pill">${esc(resultModeLabel())}</span>
         <span class="meta-pill">에이전트 ${agents.length}</span>
         <span class="meta-pill">완료 ${agents.filter((a) => a.result).length}</span>
         <span class="meta-pill">총 ${fmtNum(agents.reduce((n, a) => n + (a.result ? a.result.length : 0), 0))}자</span>
