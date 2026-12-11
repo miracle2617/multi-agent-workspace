@@ -702,26 +702,28 @@ function defaultAgents() {
   return PRESETS[0].agents.map((a) => makeAgent(Object.assign({}, a)));
 }
 
+function persist() {
+  try {
+    const payload = {
+      v: 1,
+      theme: state.theme,
+      mode: state.mode,
+      api: state.api,
+      agents: state.agents.map((a) => ({
+        id: a.id, name: a.name, type: a.type, role: a.role, prompt: a.prompt, format: a.format,
+        status: a.status === 'running' ? 'stopped' : a.status,
+        resultMode: a.resultMode || 'sim',
+        stage: a.stage, progress: a.progress, elapsed: a.elapsed,
+        result: a.result, error: a.error, runs: a.runs
+      }))
+    };
+    localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+  } catch (e) { /* 저장 공간 부족 등은 조용히 무시 */ }
+}
+
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      const payload = {
-        v: 1,
-        theme: state.theme,
-        mode: state.mode,
-        api: state.api,
-        agents: state.agents.map((a) => ({
-          id: a.id, name: a.name, type: a.type, role: a.role, prompt: a.prompt, format: a.format,
-          status: a.status === 'running' ? 'stopped' : a.status,
-          resultMode: a.resultMode || 'sim',
-          stage: a.stage, progress: a.progress, elapsed: a.elapsed,
-          result: a.result, error: a.error, runs: a.runs
-        }))
-      };
-      localStorage.setItem(STORE_KEY, JSON.stringify(payload));
-    } catch (e) { /* 저장 공간 부족 등은 조용히 무시 */ }
-  }, 180);
+  saveTimer = setTimeout(persist, 180);
 }
 
 function load() {
@@ -2070,7 +2072,8 @@ function init() {
     if (changed) renderStats();
   }, 220);
 
-  window.addEventListener('beforeunload', () => { try { save(); } catch (e) { /* ignore */ } });
+  window.addEventListener('beforeunload', persist);
+  window.addEventListener('pagehide', persist);
 
   console.info('%cPARALLEL STUDIO', 'font-weight:700', '· 멀티 에이전트 병렬 워크스페이스 · 시뮬레이션 모드로 시작합니다.');
 }
